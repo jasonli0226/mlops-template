@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      sleep 5;
+      mc alias set myminio http://minio:9000 minioadmin minioadmin;
+      mc mb myminio/mlflow-artifacts --ignore-existing;
+      mc anonymous set download myminio/mlflow-artifacts;
+      echo 'Bucket mlflow-artifacts created successfully';
+      "
+    networks:
+      - mlops-network
+
+networks:
+  mlops-network:
+    external: true

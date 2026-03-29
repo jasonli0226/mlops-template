@@ -1,0 +1,74 @@
+# monitoring/alerts.yml
+groups:
+  - name: model_alerts
+    rules:
+      # High latency alert
+      - alert: HighPredictionLatency
+        expr: histogram_quantile(0.95, rate(model_prediction_latency_seconds_bucket[5m])) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High prediction latency detected"
+          description: "95th percentile latency is {{ $value }}s"
+
+      # No predictions alert
+      - alert: NoPredictions
+        expr: rate(model_predictions_total[10m]) == 0
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "No predictions in last 10 minutes"
+          description: "The model is not receiving any prediction requests"
+
+      # High churn rate alert
+      - alert: HighChurnRate
+        expr: |
+          (
+            rate(churn_predictions_total{risk_level="high"}[1h])
+            /
+            rate(model_predictions_total[1h])
+          ) > 0.3
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "High churn prediction rate"
+          description: "{{ $value | humanizePercentage }} of predictions are high-risk"
+
+      # Model version change
+      - alert: ModelVersionChanged
+        expr: changes(model_info[1m]) > 0
+        labels:
+          severity: info
+        annotations:
+          summary: "Model version changed"
+          description: "A new model version has been deployed"
+
+      # Service down
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} is down"
+          description: "The service {{ $labels.instance }} is unreachable"
+
+  - name: http_alerts
+    rules:
+      # High error rate
+      - alert: HighErrorRate
+        expr: |
+          (
+            rate(http_requests_total{status=~"5.."}[5m])
+            /
+            rate(http_requests_total[5m])
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP error rate"
+          description: "Error rate is {{ $value | humanizePercentage }}"

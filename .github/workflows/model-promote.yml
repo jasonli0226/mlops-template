@@ -1,0 +1,48 @@
+# .github/workflows/model-promote.yml
+name: Promote Model
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_version:
+        description: 'Model version to promote'
+        required: true
+        type: string
+      target_stage:
+        description: 'Target stage'
+        required: true
+        default: 'Production'
+        type: choice
+        options:
+          - Staging
+          - Production
+          - Archived
+
+jobs:
+  promote:
+    name: Promote Model to ${{ github.event.inputs.target_stage }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install MLflow
+        run: pip install mlflow
+      
+      - name: Promote model
+        env:
+          MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+        run: |
+          python scripts/promote_model.py \
+            --model-name "telco-churn-classifier" \
+            --version "${{ github.event.inputs.model_version }}" \
+            --stage "${{ github.event.inputs.target_stage }}" \
+            --tracking-uri "${{ secrets.MLFLOW_TRACKING_URI }}"
+      
+      - name: Deployment notification
+        run: |
+          echo "✅ Model v${{ github.event.inputs.model_version }} promoted to ${{ github.event.inputs.target_stage }}"

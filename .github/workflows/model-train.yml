@@ -1,0 +1,56 @@
+# .github/workflows/model-train.yml
+name: Model Training
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiment_name:
+        description: 'MLflow experiment name'
+        required: true
+        default: 'telco-churn-experiments'
+      model_type:
+        description: 'Model type'
+        required: true
+        default: 'xgboost'
+        type: choice
+        options:
+          - xgboost
+          - lightgbm
+      hyperparameters:
+        description: 'JSON hyperparameters override'
+        required: false
+        default: '{}'
+
+jobs:
+  train:
+    name: Train Model
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      
+      - name: Install dependencies
+        run: pip install -r services/training/requirements.txt
+      
+      - name: Train model
+        env:
+          MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+        run: |
+          python services/training/train.py \
+            --model-type "${{ github.event.inputs.model_type }}" \
+            --experiment "${{ github.event.inputs.experiment_name }}" \
+            --params '${{ github.event.inputs.hyperparameters }}'
+      
+      - name: Upload training artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-results
+          path: |
+            /tmp/feature_importance.png
+            /tmp/confusion_matrix.png
+          if-no-files-found: ignore
